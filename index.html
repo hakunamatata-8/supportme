@@ -47,15 +47,15 @@ header button{background:transparent;border-color:currentColor}
 <style>
 #q{margin-top:28px;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
 #q summary{cursor:pointer;font-weight:700;font-size:18px}#qs{font-weight:400;font-size:15px;color:var(--mute);margin-left:8px}
-#qc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+#qc{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:8px;margin:12px 0}
 #qc button{flex-direction:column;padding:8px 2px;line-height:1.35;font-size:15px;border-style:dashed;border-color:var(--mute)}
 #qc b{font-weight:400}#qc small{font-size:13px}#qc .ok{background:var(--field);border:1px solid var(--a)}#qc .miss{border-color:var(--line);color:var(--mute)}
 #qc [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
-@media(max-width:700px){#qc b{display:block}}
+#qc b{display:block}
 </style>
 <details id="q"><summary>前兩週打卡<span id="qs"></span></summary>
   <div id="qc" role="group" aria-label="前兩週打卡格"></div>
-  <p class="mute">有記錄就算完成，不看體重升降。點格子就能填寫，週四和週日用同一張表單。</p>
+  <p class="mute">有記錄就算完成，不看體重升降。點格子就能填寫；自行新增的量測也會出現在這裡。</p>
 </details>
 <style>
 #chips{display:flex;gap:6px;padding:12px 2px;scroll-snap-type:x proximity}
@@ -73,7 +73,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}label.chk inpu
 @media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section aria-labelledby="h1a">
-  <h2 id="h1a">每週紀錄</h2>
+  <div class="row" style="justify-content:space-between"><h2 id="h1a">量測紀錄</h2><button id="addB" type="button">＋ 新增一次量測</button></div>
   <div id="chips" class="scroll" role="group" aria-label="選擇週次"></div>
   <div class="two">
     <form class="form" id="form" autocomplete="off">
@@ -81,6 +81,9 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}label.chk inpu
       <p id="fe" style="font-weight:600"></p>
       <div class="grid" id="fields"></div>
       <p class="warn" id="warn" role="status"></p>
+      <button class="main" id="ok" style="width:100%;margin-top:12px;min-height:52px">確認記錄</button>
+      <p id="okT" role="status" style="font-weight:600;margin-top:8px"></p>
+      <button type="button" id="del" style="width:100%;margin-top:8px" hidden>刪除這次加測</button>
     </form>
     <div>
       <h3>體重 (kg)</h3>
@@ -124,6 +127,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}label.chk inpu
   <h2 id="h3a">診所 InBody 校準對照</h2>
   <p class="mute" id="ibNote" style="max-width:56em"></p>
   <table class="clinic"><thead><tr id="ibh"></tr></thead><tbody id="ibb"></tbody></table>
+  <div class="row" style="margin-top:16px"><button class="main" id="ibOk" type="button">確認 InBody 數值</button><span id="ibT" role="status" style="font-weight:600"></span></div>
   <p id="share"></p>
 </section>
 
@@ -161,11 +165,14 @@ input[type=file]{position:absolute;width:1px;height:1px;min-height:0;opacity:0;p
 
 <dialog id="set" aria-labelledby="sh"><h2 id="sh">計畫設定</h2>
   <label>標題<input id="s-title"></label>
-  <label>W1 日期（更改後 W2–W16 會依每 7 天重排，W0 不變）<input type="date" id="s-start"></label>
+  <label>W1 日期（更改後 W2–W16 會依每 7 天重排，還沒填的加測日一起移動，W0 不變）<input type="date" id="s-start"></label>
   <label>量測原則<textarea id="s-principle" rows="5"></textarea></label>
   <label>InBody 量測提醒<textarea id="s-ibNote" rows="4"></textarea></label>
   <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="sNo">取消</button><button class="main" id="sOk">儲存設定</button></div>
 </dialog>
+<dialog id="addD" aria-labelledby="addH"><h2 id="addH">新增一次量測</h2>
+  <label>量測日期<input type="date" id="addV"></label><p class="warn" id="addW" role="status"></p>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="addNo">取消</button><button class="main" id="addOk">新增並填寫</button></div></dialog>
 <dialog id="ask" aria-labelledby="askT"><p id="askT" style="white-space:pre-line"></p><div class="row" style="margin-top:18px;justify-content:flex-end"><button id="askNo">取消</button><button class="main" id="askOk"></button></div></dialog>
 
 <script>
@@ -178,8 +185,8 @@ const M=[ // 每週數值欄位：k, 名稱, 單位, 小數, 合理範圍, 圖�
  ['weight','體重','kg',1,25,300,3],['fat','體脂率','%',1,3,75,3],['visc','內臟脂肪等級','',1,0.5,60,3],['muscle','肌肉量','kg',1,10,120,2],
  ['bmr','基礎代謝','kcal',0,500,4000,100],['waist','腰圍','cm',1,40,200,4],['sys','收縮壓','mmHg',0,60,260,20],['dia','舒張壓','mmHg',0,30,160,20],['pulse','脈搏','bpm',0,30,220,15]
 ].map(([k,n,u,d,lo,hi,span])=>({k,n,u,d,lo,hi,span}));
-const QW=[1,2]; // 加測：在這幾週的量測日後 3 天，內部編號為 1.5、2.5
-const ORD=[...Array(N).keys(),...QW.map(w=>w+.5)].sort((a,b)=>a-b);
+const QW=[1,2]; // 計畫預先排好的加測：這幾週的量測日後 3 天，可自行刪除或增加
+const DAYOK=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&v>='2020'&&v<'2100'&&!isNaN(D(v));
 const mk=Object.fromEntries(M.map(m=>[m.k,m]));
 const SYM=[['nausea','噁心'],['bloat','脹氣']];
 const APP=['','明顯下降','略微下降','持平','增加'],STR=['','體力好','普通','吃力','沒有上課'],BPS=['','週四晨間單次','當週平均'];
@@ -207,8 +214,8 @@ const sg=(v,d)=>{if(!num(v))return'—';const r=+v.toFixed(d);return(r>0?'+':r<0
 /* ===== 資料 ===== */
 function blank(){
   let s=today();while(D(s).getDay()!==4)s=add(s,1);
-  return{app:'metabolic16',v:1,plan:{title:'16 週健康與代謝追蹤',principle:'固定同一天早上起床、排尿後、空腹未喝水前量測體重、體組成與腰圍。血壓可填晨間單次值或當週平均值。',ibNote:'測量前 2 小時避免大量飲水或進食，並避開剛運動完與水腫期，讓每次數據基準一致。',ibRemarks:{},extra:QW.map(()=>''),
-    weeks:Array.from({length:N},(_,i)=>({date:i?add(s,(i-1)*7):add(s,-1),dose:'',event:''}))},weeks:Array.from({length:N},()=>({})),quick:QW.map(()=>({})),inbody:[{},{},{},{}]};
+  return{app:'metabolic16',v:1,plan:{title:'16 週健康與代謝追蹤',principle:'固定同一天早上起床、排尿後、空腹未喝水前量測體重、體組成與腰圍。血壓可填晨間單次值或當週平均值。',ibNote:'測量前 2 小時避免大量飲水或進食，並避開剛運動完與水腫期，讓每次數據基準一致。',ibRemarks:{},
+    weeks:Array.from({length:N},(_,i)=>({date:i?add(s,(i-1)*7):add(s,-1),dose:'',event:''}))},weeks:Array.from({length:N},()=>({})),adds:QW.map((w,j)=>({id:'a'+j,date:add(s,(w-1)*7+3),rec:{}})),inbody:[{},{},{},{}]};
 }
 function clean(o){ // 匯入的內容只取認得的欄位
   if(!o||o.app!=='metabolic16'||!o.plan||!Array.isArray(o.plan.weeks))throw Error('這不是本網頁的備份檔');
@@ -224,11 +231,12 @@ function clean(o){ // 匯入的內容只取認得的欄位
     const p=o.plan.weeks[i]||{};if(okD(p.date))b.plan.weeks[i].date=iso(D(p.date));
     b.plan.weeks[i].dose=str(p.dose);b.plan.weeks[i].event=str(p.event);rec(o.weeks?.[i],b.weeks[i]);
   }
-  QW.forEach((_,j)=>{const v=o.plan.extra?.[j];if(okD(v))b.plan.extra[j]=iso(D(v));rec(o.quick?.[j],b.quick[j])});
+  if(Array.isArray(o.adds))b.adds=o.adds.slice(0,500).filter(a=>a&&DAYOK(a.date)).map((a,j)=>{const t={};rec(a.rec,t);return{id:'a'+j,date:a.date,rec:t}});
+  else b.adds=QW.map((w,j)=>{const v=o.plan.extra?.[j],t={};rec(o.quick?.[j],t);return{id:'a'+j,date:okD(v)?iso(D(v)):add(b.plan.weeks[w].date,3),rec:t}}); // 舊版資料轉換
   for(let j=0;j<4;j++)for(const r of IB){const v=o.inbody?.[j]?.[r.k];if(num(v))b.inbody[j][r.k]=v}
   return b;
 }
-const hasRec=s=>s.quick.some(w=>Object.keys(w).length)||s.weeks.some(w=>Object.keys(w).length)||s.inbody.some(w=>Object.keys(w).length);
+const hasRec=s=>s.adds.some(a=>Object.keys(a.rec).length)||s.weeks.some(w=>Object.keys(w).length)||s.inbody.some(w=>Object.keys(w).length);
 let S,real=null,cur=0,isNew=false;
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}}, put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
 function fail(t){$('errT').textContent=t;$('err').hidden=false}
@@ -241,43 +249,44 @@ function save(){
   if(put(KEY,JSON.stringify(S))){isNew=false;put(BK+'-dirty','1');$('saved').textContent='已儲存';$('first').hidden=true}
   else fail('瀏覽器拒絕儲存（可能是無痕模式或空間已滿）。離開前請先下載備份檔。');
 }
-const ex=i=>i%1?QW.indexOf(i-.5):-1, recOf=i=>i%1?S.quick[ex(i)]:S.weeks[i];
-const planOf=i=>i%1?{date:S.plan.extra[ex(i)]||add(S.plan.weeks[i-.5].date,3),dose:'',event:''}:S.plan.weeks[i];
-const nm=i=>i%1?'加測':'W'+i, has=o=>Object.keys(o).length>0;
+const isX=i=>typeof i==='string', adOf=i=>S.adds.find(a=>a.id===i), recOf=i=>isX(i)?adOf(i).rec:S.weeks[i], key=v=>v[0]==='a'?v:+v;
+const planOf=i=>isX(i)?{date:adOf(i).date,dose:'',event:''}:S.plan.weeks[i];
+const ord=()=>[...S.weeks.keys(),...S.adds.map(a=>a.id)].map(i=>[i,planOf(i).date]).sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0).map(x=>x[0]); // 依日期排序
+const nm=i=>isX(i)?'加測':'W'+i, has=o=>Object.keys(o).length>0;
 const val=(i,k)=>recOf(i)[k];
-const base=k=>val(1,k), latest=(k,from=0)=>{return ORD.findLast(i=>i>=from&&num(val(i,k)))??-1};
-const total=k=>{const i=latest(k,1.5);return i>0&&num(base(k))?val(i,k)-base(k):null};
+const base=k=>val(1,k), latest=k=>ord().findLast(i=>num(val(i,k)))??-1;
+const total=k=>{const o=ord(),i=o.slice(o.indexOf(1)+1).findLast(i=>num(val(i,k)));return i!==undefined&&num(base(k))?val(i,k)-base(k):null};
 const homeFat=()=>num(base('weight'))&&num(base('fat'))?base('weight')*base('fat')/100:null;
 
 /* ===== 前兩週打卡 ===== */
 function qCells(){
-  const n=today(),a=[1,1.5,2,2.5,3].map(i=>({i,date:planOf(i).date,ok:has(recOf(i))}));let run=0;
+  const n=today(),a=ord().filter(i=>i&&planOf(i).date>=S.plan.weeks[1].date&&planOf(i).date<=S.plan.weeks[3].date).map(i=>({i,date:planOf(i).date,ok:has(recOf(i))}));let run=0;
   for(const s of a){if(s.ok)run++;else if(s.date<n)run=0}
   $('qs').textContent=`完成 ${a.filter(s=>s.ok).length}／${a.length}`+(run>1?`，連續 ${run} 次`:'');
   $('qc').innerHTML=a.map(s=>{const st=s.ok?'✓ 完成':s.date<n?'未記錄':s.date===n?'今天':nm(s.i);
     return`<button type="button" data-i="${s.i}" aria-pressed="${s.i===cur}" class="${s.ok?'ok':s.date<n?'miss':''}"><span>${sd(s.date)} <b>${wd(s.date)}</b></span><small>${st}</small></button>`}).join('');
 }
-$('qc').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,1)});
+$('qc').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(key(b.dataset.i),1)});
 
 /* ===== 每週表單 ===== */
 function chips(){
-  $('chips').innerHTML=ORD.map(i=>[planOf(i),i]).map(([p,i])=>`<button type="button" data-i="${i}" aria-pressed="${i===cur}" class="${num(val(i,'weight'))?'full':''}">${nm(i)}<small>${sd(p.date)}</small></button>`).join('');
+  $('chips').innerHTML=ord().map(i=>[planOf(i),i]).map(([p,i])=>`<button type="button" data-i="${i}" aria-pressed="${i===cur}" class="${num(val(i,'weight'))?'full':''}">${nm(i)}<small>${sd(p.date)}</small></button>`).join('');
 }
-function centre(){const c=$('chips'),b=c.children[ORD.indexOf(cur)];c.scrollLeft=b.offsetLeft-c.offsetLeft-c.clientWidth/2+b.clientWidth/2}
+function centre(){const c=$('chips'),b=c.children[ord().indexOf(cur)];c.scrollLeft=b.offsetLeft-c.offsetLeft-c.clientWidth/2+b.clientWidth/2}
 const opt=(a,v)=>a.map(x=>`<option value="${esc(x)}"${x===(v||'')?' selected':''}>${esc(x)||'未填'}</option>`).join('');
 function form(){
-  const p=planOf(cur),w=recOf(cur),dis=real?' disabled':'';
+  const od=ord(),p=planOf(cur),w=recOf(cur),dis=real?' disabled':'';
   $('fw').textContent=`${nm(cur)}　${p.date.replaceAll('-','/')}（${wd(p.date)}）`;$('fe').textContent=p.event;$('saved').textContent='';
-  const f=m=>{const pr=ORD.findLast(i=>i<cur&&num(val(i,m.k)));
-    const ph=m.k==='waist'&&cur&&cur%2!==1?'這次可不量':pr!==undefined?'上次 '+val(pr,m.k).toFixed(m.d):'';
+  const f=m=>{const pr=od.slice(0,od.indexOf(cur)).findLast(i=>num(val(i,m.k)));
+    const ph=m.k==='waist'&&cur&&(isX(cur)||cur%2===0)?'這次可不量':pr!==undefined?'上次 '+val(pr,m.k).toFixed(m.d):'';
     return`<label>${m.n}${m.u?` (${m.u})`:''}<input id="f-${m.k}" data-n="${m.k}" type="number" step="any" min="0" inputmode="decimal" placeholder="${ph}" value="${w[m.k]??''}"${dis}></label>`};
   $('fields').innerHTML=M.map(f).join('')+
    `<label>血壓填的是<select data-s="bps"${dis}>${opt(BPS,w.bps)}</select></label>`+
    SYM.map(([k,n])=>`<label>${n}（0 無–5 嚴重）<select data-y="${k}"${dis}><option value="">未填</option>${[0,1,2,3,4,5].map(x=>`<option${w[k]===x?' selected':''}>${x}</option>`).join('')}</select></label>`).join('')+
-   `<label>食慾變化<select data-s="app"${dis}>${opt(APP,w.app)}</select></label><label>肌力課體力<select data-s="str"${dis}>${opt(STR,w.str)}</select></label>`+(cur%1?'':`<label>施打劑量／筆支紀錄<input data-p="dose" value="${esc(p.dose)}"${dis}></label><label class="chk"><input type="checkbox" data-c="done"${w.done?' checked':''}${dis}>本週已施打</label>`)+`
+   `<label>食慾變化<select data-s="app"${dis}>${opt(APP,w.app)}</select></label><label>肌力課體力<select data-s="str"${dis}>${opt(STR,w.str)}</select></label>`+(isX(cur)?'':`<label>施打劑量／筆支紀錄<input data-p="dose" value="${esc(p.dose)}"${dis}></label><label class="chk"><input type="checkbox" data-c="done"${w.done?' checked':''}${dis}>本週已施打</label>`)+`
    <label class="wide">體感與備註<textarea data-s="note"${dis}>${esc(w.note)}</textarea></label>
-   <label>量測日期<input type="date" data-p="date" value="${p.date}"${dis}></label>`+(cur%1?'':`<label>回診／提醒事項<input data-p="event" value="${esc(p.event)}"${dis}></label>`);
-  warn();
+   <label>量測日期<input type="date" data-p="date" value="${p.date}"${dis}></label>`+(isX(cur)?'':`<label>回診／提醒事項<input data-p="event" value="${esc(p.event)}"${dis}></label>`);
+  warn();okReset();$('del').hidden=!isX(cur)||!!real;$('ok').disabled=!!real;
 }
 function warn(){
   const w=recOf(cur),o=M.filter(m=>num(w[m.k])&&(w[m.k]<m.lo||w[m.k]>m.hi)).map(m=>m.n+'的數字看起來不尋常，請確認是否打錯');
@@ -289,24 +298,43 @@ function edit(e){
   if(d.n||d.y){const k=d.n||d.y;if(t.value===''){if(t.validity?.badInput)return;delete w[k]}else{const v=Number(t.value);if(!Number.isFinite(v))return;w[k]=v}}
   else if(d.s){if(t.value)w[d.s]=t.value;else delete w[d.s]}
   else if(d.c){if(t.checked)w[d.c]=true;else delete w[d.c]}
-  else if(d.p){if(d.p==='date'&&!t.value)return;p[d.p]=t.value;if(cur%1)S.plan.extra[ex(cur)]=t.value;if(d.p==='event')$('fe').textContent=p.event;
+  else if(d.p){if(d.p==='date'&&!DAYOK(t.value))return;p[d.p]=t.value;if(isX(cur))adOf(cur).date=t.value;if(d.p==='event')$('fe').textContent=p.event;
     if(d.p==='date')$('fw').textContent=`${nm(cur)}　${p.date.replaceAll('-','/')}（${wd(p.date)}）`}
   else return;
-  save();warn();refresh();
+  save();warn();okReset();refresh();
 }
-$('form').addEventListener('input',edit);$('form').addEventListener('submit',e=>e.preventDefault());
+$('form').addEventListener('input',edit);
+function okReset(){$('ok').textContent='確認記錄';$('okT').textContent=''}
+const stored=()=>get(KEY)===JSON.stringify(S); // 讀回來比對，確定真的存進瀏覽器
+$('form').addEventListener('submit',e=>{e.preventDefault();if(real)return;
+  const w=recOf(cur),bad=[...$('fields').querySelectorAll('input')].find(x=>x.validity.badInput);
+  if(bad){$('okT').textContent='有一格不是數字，請修正後再按一次。';bad.focus();return}
+  if(!has(w)){$('okT').textContent='還沒有填任何內容，填一項就可以記錄。';return}
+  save();if(!stored()){$('okT').textContent='沒有儲存成功，請先下載備份檔。';return}
+  const a=M.filter(m=>num(w[m.k])).map(m=>`${m.n} ${w[m.k].toFixed(m.d)}`);
+  $('ok').textContent='✓ 已記錄';$('okT').textContent=`${sd(planOf(cur).date)} 已存好${a.length?'：'+a.join('、'):''}。`+($('warn').textContent?'上方有提醒，請再看一眼。':'')});
+$('del').onclick=()=>{const a=adOf(cur);if(!a)return;const go=()=>{S.adds=S.adds.filter(x=>x!==a);save();start();full()};
+  has(a.rec)?ask(`要刪除 ${sd(a.date)} 的加測嗎？\n這筆數值會從曲線和總表移除，無法復原。`,'刪除',go):go()};
+$('addB').onclick=()=>{$('addV').value=today();$('addW').textContent='';$('addD').showModal()};
+$('addNo').onclick=()=>$('addD').close();
+$('addOk').onclick=()=>{const v=$('addV').value;if(!DAYOK(v)){$('addW').textContent='請選擇正確的日期。';return}
+  if(Math.abs(diff(v,S.plan.weeks[1].date))>400){$('addW').textContent='日期離這份計畫太遠，請確認年份。';return}
+  if(real){S=real;real=null}$('addD').close();
+  let i=ord().find(k=>planOf(k).date===v),old=i!==undefined; // 同一天已有紀錄就直接打開
+  if(!old){i='a'+(Math.max(-1,...S.adds.map(a=>+a.id.slice(1)))+1);S.adds.push({id:i,date:v,rec:{}});save()}
+  cur=i;full();if(old)$('okT').textContent='這一天已經有欄位，直接為你打開。';$('form').scrollIntoView({block:'start'});$('f-weight').focus({preventScroll:true})};
 function pick(i,sc){cur=i;chips();qCells();form();centre();if(sc)$('h1a').scrollIntoView()}
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick(+b.dataset.i);$('chips').children[ORD.indexOf(cur)].focus({preventScroll:true})}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick(key(b.dataset.i));$('chips').children[ord().indexOf(cur)].focus({preventScroll:true})}});
 
 /* ===== 曲線圖 ===== */
-const pts=k=>ORD.flatMap(i=>num(val(i,k))?[{w:i,t:+D(planOf(i).date),v:val(i,k)}]:[]).sort((a,b)=>a.t-b.t);
+const pts=k=>ord().flatMap(i=>num(val(i,k))?[{w:i,t:+D(planOf(i).date),v:val(i,k)}]:[]).sort((a,b)=>a.t-b.t);
 const ibp=k=>IBW.flatMap((w,j)=>num(S.inbody[j][k])?[{w,t:+D(S.plan.weeks[w].date),v:S.inbody[j][k]}]:[]);
 const CH=[{id:'fat',ib:'fat'},{id:'visc',ib:'visc'},{id:'muscle'},{id:'waist'},{id:'bmr',ib:'bmr'},{id:'bp',n:'血壓',u:'mmHg',ks:['sys','dia']},{id:'pulse'},{id:'sym',n:'噁心與脹氣',u:'0–5 分',ks:['nausea','bloat'],fix:[0,5]}];
 $('multi').innerHTML=CH.map(c=>{const m=mk[c.id]||c;return`<div><h3>${m.n}${m.u?` (${m.u})`:''}<span id="d-${c.id}"></span></h3><div class="ch" id="c-${c.id}" data-h="190"></div></div>`}).join('');
 function ticks(lo,hi,n){const r=(hi-lo)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(x=>x*p>=r)*p,o=[];for(let v=Math.ceil(lo/s-1e-9)*s;v<=hi+1e-9;v+=s)o.push(+v.toFixed(6));return{o,d:s<1?1:0}}
 function chart(el,{ser,refs=[],span=3,d=1,fix,events}){
   const W=el.clientWidth,H=events&&innerWidth>860?600:+el.dataset.h;if(!W)return;
-  const all=ser.flatMap(s=>s.p),ts=S.plan.weeks.map(p=>+D(p.date)),x0=Math.min(...ts),x1=Math.max(...ts,x0+1);
+  const all=ser.flatMap(s=>s.p),ts=S.plan.weeks.map(p=>+D(p.date)),dt=[...ts,...S.adds.filter(a=>has(a.rec)).map(a=>+D(a.date))],x0=Math.min(...dt),x1=Math.max(...dt);
   if(!all.length){el.innerHTML=`<div style="height:${H}px;display:grid;place-items:center;text-align:center;background:var(--soft);border-radius:12px" class="mute">填入第一筆後，曲線會出現在這裡</div>`;return}
   let lo,hi;if(fix)[lo,hi]=fix;else{const v=[...all.map(p=>p.v),...refs.map(r=>r.v)];lo=Math.min(...v);hi=Math.max(...v);const g=Math.max(span-(hi-lo),0)/2+Math.max(hi-lo,span)*.1;lo-=g;hi+=g}
   const L=46,R=14,T=events?24:10,B=26,X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B),tk=[3,4,5,6,8].map(n=>ticks(lo,hi,events?n+2:n)).find(t=>t.o.length>=3)||ticks(lo,hi,8);
@@ -321,7 +349,7 @@ function chart(el,{ser,refs=[],span=3,d=1,fix,events}){
   }
   const used=ser.filter(s=>s.p.length),tw=w=>all.find(p=>p.w===w).t;
   el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${ser.map(s=>s.n).join('、')}曲線，左右鍵可逐筆查看，完整數值見 16 週總表">${g}<line class="cx" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/></svg>`+(used.length>1?`<div class="leg">${used.map(s=>`<span><i class="${s.h?'h':''}" style="${s.h?'':'background:'+col(s)}"></i>${s.n}</span>`).join('')}</div>`:'')+'<div class="tip" hidden></div>';
-  const svg=el.firstChild,cx=svg.querySelector('.cx'),tip=el.querySelector('.tip'),ws=[...new Set(all.map(p=>p.w))].sort((a,b)=>a-b);let at=-1;
+  const svg=el.firstChild,cx=svg.querySelector('.cx'),tip=el.querySelector('.tip'),ws=[...new Set([...all].sort((a,b)=>a.t-b.t).map(p=>p.w))];let at=-1;
   const show=w=>{at=ws.indexOf(w);const x=X(tw(w));cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.setAttribute('visibility','visible');
     tip.innerHTML=`${nm(w)}　${sd(planOf(w).date)}<br>`+ser.flatMap(s=>s.p.filter(p=>p.w===w).map(p=>`${s.n} <b>${p.v.toFixed(d)}</b>`)).join('<br>');tip.hidden=false;
     tip.style.top=T+'px';tip.style.left=(x+12+tip.offsetWidth>W?Math.max(0,x-12-tip.offsetWidth):x+12)+'px'};
@@ -336,7 +364,7 @@ function charts(){
   chart($('c-weight'),{ser:[{n:'居家體重',p:pts('weight')},{n:'診所 InBody',p:ibp('weight'),h:1}],refs,events:1,span:4});
   for(const c of CH){
     const m=mk[c.id];
-    if(m){chart($('c-'+c.id),{ser:[{n:c.ib?'居家':m.n,p:pts(m.k)},...(c.ib?[{n:'診所 InBody',p:ibp(c.ib),h:1}]:[])],span:m.span,d:m.d});const l=latest(m.k);$('d-'+c.id).textContent=l<0?'':`最新 ${fx(val(l,m.k),m.d)}，差 ${sg(total(m.k),m.d)}`}
+    if(m){chart($('c-'+c.id),{ser:[{n:c.ib?'居家':m.n,p:pts(m.k)},...(c.ib?[{n:'診所 InBody',p:ibp(c.ib),h:1}]:[])],span:m.span,d:m.d});const l=latest(m.k);$('d-'+c.id).textContent=l===-1?'':`最新 ${fx(val(l,m.k),m.d)}，差 ${sg(total(m.k),m.d)}`}
     else{chart($('c-'+c.id),{ser:c.ks.map((k,j)=>({n:mk[k]?.n||SYM[j][1],p:pts(k),c:j})),span:30,d:0,fix:c.fix});
       if(c.id==='bp'){const a=latest('sys'),z=latest('dia');$('d-bp').textContent=a<0&&z<0?'':`最新 ${a<0?'—':val(a,'sys')}/${z<0?'—':val(z,'dia')}，差 ${sg(total('sys'),0)}/${sg(total('dia'),0)}`}}
   }
@@ -358,7 +386,9 @@ function ibCalc(){
   const o=[b,c].flatMap((z,i)=>{const w=sub(z.weight,a.weight),f=sub(z.fatkg,a.fatkg);return w===null||f===null?[]:[w<0?`#1→#${i+2}：體重 ${sg(w,1)} kg，其中體脂肪 ${sg(f,1)} kg，佔減重的 ${Math.round(f/w*100)}%`:`#1→#${i+2}：體重沒有下降，不計算體脂肪佔比`]});
   $('share').textContent=(o.join('；')||'填入兩次體重與體脂肪重後，這裡會算出減掉的體重有多少來自體脂肪')+'。理想狀態為 75% 以上。';
 }
-$('ibb').addEventListener('input',e=>{const{j,k}=e.target.dataset;if(j===undefined||real)return;const t=e.target;if(t.value===''){if(t.validity.badInput)return;delete S.inbody[j][k]}else S.inbody[j][k]=Number(t.value);save();refresh()});
+$('ibb').addEventListener('input',e=>{const{j,k}=e.target.dataset;if(j===undefined||real)return;const t=e.target;if(t.value===''){if(t.validity.badInput)return;delete S.inbody[j][k]}else S.inbody[j][k]=Number(t.value);save();$('ibT').textContent='';refresh()});
+$('ibOk').onclick=()=>{if(real)return;const b=[...$('ibb').querySelectorAll('input')].find(x=>x.validity.badInput);if(b){$('ibT').textContent='有一格不是數字，請修正後再按一次。';b.focus();return}
+  if(!S.inbody.some(has)){$('ibT').textContent='還沒有填任何數值。';return}save();$('ibT').textContent=stored()?'✓ InBody 數值已存好':'沒有儲存成功，請先下載備份檔。'};
 
 /* ===== 總表 ===== */
 const memo=i=>{const w=recOf(i);return[planOf(i).event,...SYM.flatMap(([k,n])=>num(w[k])?[n+' '+w[k]+' 分']:[]),w.app&&'食慾'+w.app,w.str&&'肌力課：'+w.str,w.note].filter(Boolean).join('；')};
@@ -366,17 +396,17 @@ const wchg=i=>i&&num(val(i,'weight'))&&num(base('weight'))?val(i,'weight')-base(
 function table(){
   const pct=total('weight');
   $('all').innerHTML='<thead><tr>'+['週次','日期','劑量',...M.flatMap(m=>m.k==='weight'?['體重 kg','累計 kg']:[m.n+(m.u?' '+m.u:'')]),'紀錄'].map(h=>`<th scope="col">${h}</th>`).join('')+'</tr></thead><tbody>'+
-  ORD.map(i=>[planOf(i),i]).map(([p,i])=>`<tr><td><button data-i="${i}">${nm(i)}</button></td><td>${p.date.replaceAll('-','/')}</td><td>${esc(p.dose)||'—'}${val(i,'done')?'（已施打）':''}</td>${M.map(m=>`<td>${fx(val(i,m.k),m.d)}</td>`+(m.k==='weight'?`<td>${sg(wchg(i),1)}</td>`:'')).join('')}<td>${esc(memo(i))}</td></tr>`).join('')+
+  ord().map(i=>[planOf(i),i]).map(([p,i])=>`<tr><td><button data-i="${i}">${nm(i)}</button></td><td>${p.date.replaceAll('-','/')}</td><td>${esc(p.dose)||'—'}${val(i,'done')?'（已施打）':''}</td>${M.map(m=>`<td>${fx(val(i,m.k),m.d)}</td>`+(m.k==='weight'?`<td>${sg(wchg(i),1)}</td>`:'')).join('')}<td>${esc(memo(i))}</td></tr>`).join('')+
   `</tbody><tfoot><tr><td>總變化</td><td>W1→最新</td><td></td>${M.map(m=>`<td>${sg(total(m.k),m.d)}</td>`+(m.k==='weight'?`<td>${pct===null?'—':sg(pct/base('weight')*100,1)+'%'}</td>`:'')).join('')}<td></td></tr></tfoot>`;
 }
-$('all').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,1)});
+$('all').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(key(b.dataset.i),1)});
 
 /* ===== 整頁更新 ===== */
 function refresh(){
   $('title').textContent=S.plan.title;$('principle').textContent=S.plan.principle;$('ibNote').textContent=S.plan.ibNote;
-  const n=today(),i=ORD.find(k=>planOf(k).date>=n)??-1,say=k=>{const p=planOf(k),d=diff(p.date,n);return`${d?`${d} 天後`:'今天'}（${sd(p.date)} ${wd(p.date)}）是${k%1?"加測日":" "+nm(k)}`+(p.event?`：${p.event}`:'')};
+  const n=today(),od=ord(),i=od.find(k=>planOf(k).date>=n)??-1,say=k=>{const p=planOf(k),d=diff(p.date,n);return`${d?`${d} 天後`:'今天'}（${sd(p.date)} ${wd(p.date)}）是${isX(k)?"加測日":" "+nm(k)}`+(p.event?`：${p.event}`:'')};
   const ev=S.plan.weeks.findIndex(p=>p.date>=n&&p.event);
-  $('next').textContent=i<0?'16 週紀錄期已結束':say(i)+(ev>i?`。接著 ${say(ev)}`:'');
+  $('next').textContent=i===-1?'16 週紀錄期已結束':say(i)+(ev>=0&&od.indexOf(ev)>od.indexOf(i)?`。接著 ${say(ev)}`:'');
   chips();qCells();
   const l=latest('weight'),t=total('weight');$('wNow').textContent=l<0?'—':fx(val(l,'weight'),1);
   $('wChg').textContent=t!==null?`比 W1 ${sg(t,1)} kg（${sg(t/base('weight')*100,1)}%）`:'';
@@ -390,7 +420,7 @@ function full(){form();ibBuild();refresh();centre()}
 function demo(){
   real=S;S=JSON.parse(JSON.stringify(real));const z=[0,.3,-.2,.1,-.3,.2,0,-.1,.3,-.2,.1,0,.2,-.1,-.2,.1,0];
   S.weeks=S.weeks.map((_,i)=>{const p=Math.max(0,i-1),k=78-p*.46+z[i];return{weight:+k.toFixed(1),fat:+(36-p*.27+z[i]).toFixed(1),visc:+(11-Math.round(p*.36)/2).toFixed(1),muscle:+(47-p*.05+z[i]/3).toFixed(1),bmr:Math.round(1430-p*5+z[i]*20),...(i%2||!i?{waist:+(92-p*.5).toFixed(1)}:{}),sys:Math.round(128-p*.6+z[i]*12),dia:Math.round(83-p*.4+z[i]*8),pulse:Math.round(72+p*.2+z[i]*9),nausea:[0,1,2,2,1,1,0,0,2,2,1,1,0,1,0,0,0][i],bloat:[0,1,1,2,2,1,1,0,1,2,2,1,1,0,0,1,0][i]}});
-  S.quick=QW.map((w,j)=>({...S.weeks[w],weight:[77.9,77.1][j],fat:[35.9,35.6][j],nausea:[2,1][j],bloat:[1,2][j],waist:undefined})).map(o=>JSON.parse(JSON.stringify(o)));
+  S.adds=QW.map((w,j)=>({id:'a'+j,date:add(S.plan.weeks[w].date,3),rec:{...S.weeks[w],weight:[77.9,77.1][j],fat:[35.9,35.6][j],nausea:[2,1][j],bloat:[1,2][j],waist:undefined}})).map(o=>JSON.parse(JSON.stringify(o)));
   S.inbody=[{weight:77.6,smm:26.8,fatkg:28.2,fat:36.3,visc:12,bmr:1435},{weight:74.4,smm:26.4,fatkg:25.6,fat:34.4,visc:11,bmr:1425},{weight:70.8,smm:26.1,fatkg:22.6,fat:31.9,visc:9,bmr:1415},{}];full();
 }
 $('demoOn').onclick=$('demo2').onclick=demo;$('demoOff').onclick=()=>{S=real;real=null;full()};
@@ -400,7 +430,7 @@ const say=t=>{$('msg').textContent=t};
 const mine=()=>real||S;
 function bkInfo(){
   const t=get(BK),r=mine(),n=r.weeks.filter(w=>Object.keys(w).length).length,dirty=get(BK+'-dirty')==='1',ago=t?diff(today(),t):null;
-  $('bkInfo').textContent=`資料只存在這個瀏覽器，不會上傳。已有 ${n} 週紀錄${r.quick.some(has)?`、${r.quick.filter(has).length} 次加測`:''}；`+(t?`上次備份：${ago?ago+' 天前':'今天'}${dirty?'，之後有新的修改，建議再備份一次。':'，目前沒有未備份的修改。'}`:'還沒有備份過。每週填完後下載一次最保險。');
+  $('bkInfo').textContent=`資料只存在這個瀏覽器，不會上傳。已有 ${n} 週紀錄${r.adds.some(a=>has(a.rec))?`、${r.adds.filter(a=>has(a.rec)).length} 次加測`:''}；`+(t?`上次備份：${ago?ago+' 天前':'今天'}${dirty?'，之後有新的修改，建議再備份一次。':'，目前沒有未備份的修改。'}`:'還沒有備份過。每週填完後下載一次最保險。');
 }
 function mark(){put(BK,today());put(BK+'-dirty','0');bkInfo()}
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
@@ -412,7 +442,7 @@ const r1=(v,d)=>num(v)?+v.toFixed(d):'';
 function withMine(f){const k=S;S=mine();try{return f()}finally{S=k}}
 $('csv1').onclick=()=>withMine(()=>{
   const rows=[['週次','日期','施打劑量/筆支紀錄','已施打',...M.flatMap(m=>[m.n+(m.u?`(${m.u})`:''),...(m.k==='weight'?['累計體重變化(kg)']:[])]),'血壓來源','噁心(0-5)','脹氣(0-5)','食慾變化','肌力課體力','回診/提醒','備註'],
-   ...ORD.map(i=>{const p=planOf(i),w=recOf(i);return[nm(i),p.date.replaceAll('-','/'),p.dose,w.done?'是':'',...M.flatMap(m=>[w[m.k],...(m.k==='weight'?[r1(wchg(i),2)]:[])]),w.bps,w.nausea,w.bloat,w.app,w.str,p.event,w.note]}),
+   ...ord().map(i=>{const p=planOf(i),w=recOf(i);return[nm(i),p.date.replaceAll('-','/'),p.dose,w.done?'是':'',...M.flatMap(m=>[w[m.k],...(m.k==='weight'?[r1(wchg(i),2)]:[])]),w.bps,w.nausea,w.bloat,w.app,w.str,p.event,w.note]}),
    ['總變化','W1→最新','','',...M.flatMap(m=>[r1(total(m.k),2),...(m.k==='weight'?[total('weight')===null?'':(total('weight')/base('weight')*100).toFixed(1)+'%']:[])])]];
   dl(`每週紀錄_${today()}.csv`,csv(rows),'text/csv;charset=utf-8');say('已送出每週紀錄 CSV 下載，可用 Excel 開啟。CSV 不能用來還原，備份請用備份檔。')});
 $('csv2').onclick=()=>withMine(()=>{const s=(x,y)=>num(x)&&num(y)?r1(x-y,2):'';
@@ -420,11 +450,11 @@ $('csv2').onclick=()=>withMine(()=>{const s=(x,y)=>num(x)&&num(y)?r1(x-y,2):'';
 let yes=null;
 function ask(t,ok,f){$('askT').textContent=t;$('askOk').textContent=ok;yes=f;$('ask').showModal()}
 $('askNo').onclick=()=>$('ask').close();$('askOk').onclick=()=>{$('ask').close();yes?.()};
-const start=()=>{const n=today();$('q').open=diff(n,S.plan.weeks[3].date)<7;cur=ORD.reduce((b,i)=>Math.abs(diff(planOf(i).date,n))<Math.abs(diff(planOf(b).date,n))?i:b,0)};
+const start=()=>{const n=today();$('q').open=diff(n,S.plan.weeks[3].date)<7;cur=ord().reduce((b,i)=>Math.abs(diff(planOf(i).date,n))<Math.abs(diff(planOf(b).date,n))?i:b,0)};
 function bring(text){
   let o;try{text=text.trim();o=clean(JSON.parse(text[0]==='{'?text:dec(text.replace(/\s/g,''))))}catch(e){say('無法匯入：內容不完整，或不是這個網頁的備份。原有資料沒有變動。');$('msg').scrollIntoView({block:'center'});return}
   if(real){S=real;real=null}
-  const only=!hasRec(o),go=()=>{put(PREV,JSON.stringify(S));if(only){S.plan=o.plan}else S=o;start();save();full();$('undo').hidden=false;say(only?'計畫已帶入，原有量測紀錄都保留。':'已還原備份。')};
+  const only=!hasRec(o),go=()=>{put(PREV,JSON.stringify(S));if(only){S.plan=o.plan;const k=S.adds.filter(a=>has(a.rec));S.adds=[...k,...o.adds.filter(a=>!k.some(b=>b.date===a.date))].map((a,j)=>({...a,id:'a'+j}))}else S=o;start();save();full();$('undo').hidden=false;say(only?'計畫已帶入，原有量測紀錄都保留。':'已還原備份。')};
   if(!isNew&&(hasRec(S)||S.plan.weeks.some(p=>p.dose||p.event)))ask(only?'這個檔案只有計畫內容。\n要更新日期、劑量與提醒嗎？量測紀錄會保留。':'匯入會取代目前這個瀏覽器裡的全部紀錄。\n要繼續嗎？',only?'更新計畫':'取代並還原',go);else go();
 }
 $('file').onchange=async e=>{const f=e.target.files[0];if(f)bring(await f.text());e.target.value=''};
@@ -437,12 +467,12 @@ $('goBackup').onclick=()=>$('backup').scrollIntoView();
 /* ===== 計畫設定 ===== */
 $('openSet').onclick=()=>{const p=mine().plan;$('s-title').value=p.title;$('s-start').value=p.weeks[1].date;$('s-principle').value=p.principle;$('s-ibNote').value=p.ibNote;$('set').showModal()};
 $('sNo').onclick=()=>$('set').close();
-$('sOk').onclick=()=>{if(real){S=real;real=null}const p=S.plan,s=$('s-start').value,was=p.weeks[1].date;p.title=$('s-title').value.trim()||p.title;p.principle=$('s-principle').value;p.ibNote=$('s-ibNote').value;if(s&&s!==p.weeks[1].date)for(let i=1;i<N;i++)p.weeks[i].date=add(s,(i-1)*7);if(s)p.extra=p.extra.map((v,j)=>s===was?v:'');save();$('set').close();full()};
+$('sOk').onclick=()=>{if(real){S=real;real=null}const p=S.plan,s=$('s-start').value,was=p.weeks[1].date;p.title=$('s-title').value.trim()||p.title;p.principle=$('s-principle').value;p.ibNote=$('s-ibNote').value;if(s&&s!==p.weeks[1].date){for(let i=1;i<N;i++)p.weeks[i].date=add(s,(i-1)*7);for(const a of S.adds)if(!has(a.rec))a.date=add(a.date,diff(s,was))}save();$('set').close();full()};
 
 /* ===== 啟動 ===== */
 load();start();full();$('undo').hidden=!get(PREV);
 let lw=0;const ro=new ResizeObserver(()=>{const w=$('c-weight').clientWidth;if(w!==lw){lw=w;charts()}});ro.observe($('c-weight'));
-addEventListener('storage',e=>{if(e.key===KEY&&!real){load();full()}}); // 另一個分頁有修改時同步
+addEventListener('storage',e=>{if(e.key===KEY&&!real){load();if(isX(cur)&&!adOf(cur))start();full()}}); // 另一個分頁有修改時同步
 try{navigator.storage?.persist?.()}catch{}
 }
 </script>
