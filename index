@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>健康與代謝追蹤</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b131d);--card:light-dark(#fff,#241a26);--field:light-dark(#ffd8c9,#4a2430);--soft:light-dark(#fff3ee,#2d2030);--ink:light-dark(#2c1a2f,#f6ebee);--mute:light-dark(#6e5a6d,#bfaab9);--line:light-dark(#ead9d6,#46344a);--a:light-dark(#c2452d,#ec6f52);--b:light-dark(#2a6fb0,#4c93d6);--btn:light-dark(#2c1a2f,#f6ebee);--btnt:light-dark(#fff,#2c1a2f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1200px;margin:auto;padding:0 16px}
+h1,h2,h3,p{margin:0}h2{font-size:24px;line-height:1.3}h3{font-size:16px}
+section{padding:36px 0 0}
+.mute{color:var(--mute);font-size:14px}
+button,.file{font:inherit;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button.main{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+input,select,textarea{font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--field);padding:28px 0 24px}
+header h1{font-size:clamp(28px,5vw,42px);line-height:1.15}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+#next{margin-top:8px;max-width:44em}
+header button{background:transparent;border-color:currentColor}
+.bar{background:var(--soft);border-bottom:1px solid var(--line);padding:12px 0}
+.bar .in{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+</style>
+<header><div class="in top">
+  <div><h1 id="title"></h1><p id="next"></p></div>
+  <div class="row"><button id="goBackup">備份與匯出</button><button id="openSet">計畫設定</button></div>
+</div></header>
+<div class="bar" id="first" hidden><div class="in"><span>第一次使用：先匯入你的計畫檔，日期、劑量與回診提醒會一次帶入。</span><span class="row"><label class="file" for="file" tabindex="0">匯入計畫檔</label><button id="demoOn">看範例曲線</button></span></div></div>
+<div class="bar" id="demoBar" hidden><div class="in"><strong>目前顯示的是虛構範例，不會存檔</strong><button class="main" id="demoOff">關閉範例，回到我的紀錄</button></div></div>
+<div class="bar" id="err" role="alert" hidden><div class="in" id="errT"></div></div>
+
+<main class="in">
+<style>
+#q{margin-top:28px;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+#q summary{cursor:pointer;font-weight:700;font-size:18px}#qs{font-weight:400;font-size:15px;color:var(--mute);margin-left:8px}
+#qc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+#qc button{flex-direction:column;padding:8px 2px;line-height:1.35;font-size:15px;border-style:dashed;border-color:var(--mute)}
+#qc b{font-weight:400}#qc small{font-size:13px}#qc .ok{background:var(--field);border:1px solid var(--a)}#qc .miss{border-color:var(--line);color:var(--mute)}
+#qc [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+@media(max-width:700px){#qc b{display:block}}
+</style>
+<details id="q"><summary>前兩週打卡<span id="qs"></span></summary>
+  <div id="qc" role="group" aria-label="前兩週打卡格"></div>
+  <p class="mute">有記錄就算完成，不看體重升降。點格子就能填寫，週四和週日用同一張表單。</p>
+</details>
+<style>
+#chips{display:flex;gap:6px;padding:12px 2px;scroll-snap-type:x proximity}
+#chips button{flex:none;flex-direction:column;padding:5px 11px;line-height:1.3;font-size:15px}
+#chips small{font-size:13px;color:var(--mute)}
+#chips .full{background:var(--soft);border-color:var(--a)}
+#chips [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}#chips [aria-pressed=true] small{color:inherit}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+.form{background:var(--soft);border-radius:16px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.grid label{font-size:14px;color:var(--mute);display:block}.grid label>*{color:var(--ink);font-size:16px;margin-top:2px}
+.wide{grid-column:1/-1}.warn{color:var(--a);font-size:14px;margin-top:8px}
+label.chk{display:flex;align-items:center;gap:8px;min-height:44px}label.chk input{width:22px;min-height:22px;margin:0}
+.bigv{font-size:44px;font-weight:700;line-height:1.1}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section aria-labelledby="h1a">
+  <h2 id="h1a">每週紀錄</h2>
+  <div id="chips" class="scroll" role="group" aria-label="選擇週次"></div>
+  <div class="two">
+    <form class="form" id="form" autocomplete="off">
+      <div class="row" style="justify-content:space-between"><h3 id="fw"></h3><span class="mute" id="saved" role="status"></span></div>
+      <p id="fe" style="font-weight:600"></p>
+      <div class="grid" id="fields"></div>
+      <p class="warn" id="warn" role="status"></p>
+    </form>
+    <div>
+      <h3>體重 (kg)</h3>
+      <div class="row" style="gap:8px 20px"><span class="bigv" id="wNow"></span><span id="wChg"></span></div>
+      <div class="ch" id="c-weight" data-h="340"></div>
+      <p class="mute" id="wNote"></p>
+    </div>
+  </div>
+  <details style="margin-top:16px" id="princ"><summary>量測原則</summary><p id="principle" style="white-space:pre-wrap;max-width:46em"></p></details>
+</section>
+
+<style>
+.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 32px;margin-top:16px}
+.multi h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.multi h3 span{font-weight:400;font-size:14px;color:var(--mute)}
+.ch{position:relative;margin-top:6px}.ch svg{display:block;width:100%;touch-action:pan-y}
+.ch text{font-size:13px;fill:var(--mute);font-family:inherit}
+.leg{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mute)}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.leg i.h{border:2px solid var(--b);transform:rotate(45deg) scale(.8);border-radius:0}
+.tip{position:absolute;pointer-events:none;background:var(--btn);color:var(--btnt);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.5;white-space:nowrap;z-index:2}
+</style>
+<section aria-labelledby="h2a">
+  <div class="row" style="justify-content:space-between"><div><h2 id="h2a">變化曲線</h2><p class="mute">右側數字是最新值與 W1 基準值的差。滑過或點按曲線可看單週數值。</p></div><button id="demo2">看範例曲線</button></div>
+  <div class="multi" id="multi"></div>
+</section>
+
+<style>
+.clinic{width:100%;border-collapse:collapse;font-size:15px;margin-top:14px}
+.clinic th,.clinic td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.clinic thead th{font-size:14px;color:var(--mute);vertical-align:bottom;white-space:pre-line}
+.clinic input{width:92px}.clinic td.n{font-variant-numeric:tabular-nums}
+.clinic td:last-child{font-size:14px;color:var(--mute);min-width:200px}
+#share{background:var(--field);border-radius:12px;padding:14px 18px;margin-top:16px}
+@media(max-width:900px){
+.clinic thead{display:none}.clinic,.clinic tbody{display:block}.clinic tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px 0;border-bottom:1px solid var(--line)}
+.clinic th,.clinic td{border:0;padding:0}.clinic th,.clinic td:last-child{grid-column:1/-1}.clinic input{width:100%}
+.clinic td[data-l]::before{content:attr(data-l);display:block;font-size:13px;color:var(--mute)}}
+</style>
+<section aria-labelledby="h3a">
+  <h2 id="h3a">診所 InBody 校準對照</h2>
+  <p class="mute" id="ibNote" style="max-width:56em"></p>
+  <table class="clinic"><thead><tr id="ibh"></tr></thead><tbody id="ibb"></tbody></table>
+  <p id="share"></p>
+</section>
+
+<style>
+.all{border-collapse:collapse;font-size:14px;width:100%;margin-top:12px;font-variant-numeric:tabular-nums}
+.all th,.all td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.all th:nth-child(-n+3),.all td:nth-child(-n+3),.all th:last-child,.all td:last-child{text-align:left}
+.all td:last-child{white-space:normal;min-width:260px}.all tfoot td{font-weight:700;background:var(--soft)}
+.all button{min-height:36px;padding:2px 10px}
+</style>
+<section aria-labelledby="h4a">
+  <h2 id="h4a">16 週總表</h2><p class="mute">點週次即可回到上方修改。</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="16 週總表"><table class="all" id="all"></table></div>
+</section>
+
+<style>
+.bk{background:var(--soft);border-radius:16px;padding:20px;margin:36px 0 60px}
+#code{font:13px/1.5 ui-monospace,monospace;word-break:break-all}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(620px,calc(100% - 24px));padding:22px}dialog::backdrop{background:#0008}
+dialog label{display:block;margin-top:12px;font-size:14px}
+input[type=file]{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
+</style>
+<section class="bk" id="backup" aria-labelledby="h5a">
+  <h2 id="h5a">備份與匯出</h2>
+  <p id="bkInfo" style="margin:6px 0 14px"></p>
+  <div class="row"><button class="main" id="dl">下載備份檔</button><button id="csv1">匯出每週紀錄 CSV</button><button id="csv2">匯出 InBody CSV</button></div>
+  <div class="row" style="margin-top:8px"><button id="cp">複製備份碼</button><label class="file" for="file" tabindex="0">匯入備份檔</label><button id="undo" hidden>復原匯入前的資料</button><button id="wipe">清除全部資料</button></div>
+  <input type="file" id="file" accept=".json,application/json" tabindex="-1" aria-label="選擇備份檔">
+  <label for="code" style="display:block;margin-top:16px;font-size:14px">備份碼（換裝置時貼到這裡，再按「用備份碼還原」）</label>
+  <textarea id="code" spellcheck="false"></textarea>
+  <button id="codeIn" style="margin-top:8px">用備份碼還原</button>
+  <p id="msg" role="status" style="margin-top:10px;font-weight:600"></p>
+</section>
+</main>
+
+<dialog id="set" aria-labelledby="sh"><h2 id="sh">計畫設定</h2>
+  <label>標題<input id="s-title"></label>
+  <label>W1 日期（更改後 W2–W16 會依每 7 天重排，W0 不變）<input type="date" id="s-start"></label>
+  <label>量測原則<textarea id="s-principle" rows="5"></textarea></label>
+  <label>InBody 量測提醒<textarea id="s-ibNote" rows="4"></textarea></label>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="sNo">取消</button><button class="main" id="sOk">儲存設定</button></div>
+</dialog>
+<dialog id="ask" aria-labelledby="askT"><p id="askT" style="white-space:pre-line"></p><div class="row" style="margin-top:18px;justify-content:flex-end"><button id="askNo">取消</button><button class="main" id="askOk"></button></div></dialog>
+
+<script>
+{
+'use strict';
+/* ===== 設定 ===== */
+const KEY='metabolic16-v1', PREV=KEY+'-prev', BK=KEY+'-backup';   // 瀏覽器儲存用的名稱，上線後請勿更改
+const N=17, IBW=[1,8,16];                                          // W0–W16；InBody 對應週次
+const M=[ // 每週數值欄位：k, 名稱, 單位, 小數, 合理範圍, 圖表最小高度跨距
+ ['weight','體重','kg',1,25,300,3],['fat','體脂率','%',1,3,75,3],['visc','內臟脂肪等級','',1,0.5,60,3],['muscle','肌肉量','kg',1,10,120,2],
+ ['bmr','基礎代謝','kcal',0,500,4000,100],['waist','腰圍','cm',1,40,200,4],['sys','收縮壓','mmHg',0,60,260,20],['dia','舒張壓','mmHg',0,30,160,20],['pulse','脈搏','bpm',0,30,220,15]
+].map(([k,n,u,d,lo,hi,span])=>({k,n,u,d,lo,hi,span}));
+const QW=[1,2]; // 加測：在這幾週的量測日後 3 天，內部編號為 1.5、2.5
+const ORD=[...Array(N).keys(),...QW.map(w=>w+.5)].sort((a,b)=>a-b);
+const mk=Object.fromEntries(M.map(m=>[m.k,m]));
+const SYM=[['nausea','噁心'],['bloat','脹氣']];
+const APP=['','明顯下降','略微下降','持平','增加'],STR=['','體力好','普通','吃力','沒有上課'],BPS=['','週四晨間單次','當週平均'];
+const IB=[ // InBody 欄位：k, 名稱, 小數, 居家對應欄位, 說明
+ ['weight','體重 (kg)',1,'weight','整體體重下降趨勢'],
+ ['smm','骨骼肌重 (kg)',1,'muscle','關鍵指標：確認有守住肌肉'],
+ ['fatkg','體脂肪重 (kg)',1,'calc','居家值由體重 × 體脂率換算'],
+ ['fat','體脂率 (%)',1,'fat','搭配體脂肪重一起看'],
+ ['visc','內臟脂肪等級',1,'visc','核心指標'],
+ ['bmr','基礎代謝率 (kcal)',0,'bmr','隨體重下降略降屬正常，守住肌肉可減緩降幅'],
+ ['water','身體總水分 (L)',1,'input','排除水腫或脫水造成的體重假象'],
+ ['whr','腰臀比 (WHR)',2,'input','輔助評估腹部脂肪縮減'],
+ ['glu','抽血：空腹血糖 (mg/dL)',0,'','若有加驗可一併紀錄'],
+ ['ins','抽血：空腹胰島素 (μIU/mL)',1,'','若有加驗可一併紀錄']
+].map(([k,n,d,home,note])=>({k,n,d,home,note}));
+
+/* ===== 小工具 ===== */
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const D=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}, add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date()), diff=(a,b)=>Math.round((D(a)-D(b))/864e5), sd=s=>{const d=D(s);return(d.getMonth()+1)+'/'+d.getDate()}, wd=s=>'週'+'日一二三四五六'[D(s).getDay()];
+const num=v=>typeof v==='number'&&Number.isFinite(v), fx=(v,d)=>num(v)?v.toFixed(d):'—';
+const sg=(v,d)=>{if(!num(v))return'—';const r=+v.toFixed(d);return(r>0?'+':r<0?'−':'')+Math.abs(r).toFixed(d)};
+
+/* ===== 資料 ===== */
+function blank(){
+  let s=today();while(D(s).getDay()!==4)s=add(s,1);
+  return{app:'metabolic16',v:1,plan:{title:'16 週健康與代謝追蹤',principle:'固定同一天早上起床、排尿後、空腹未喝水前量測體重、體組成與腰圍。血壓可填晨間單次值或當週平均值。',ibNote:'測量前 2 小時避免大量飲水或進食，並避開剛運動完與水腫期，讓每次數據基準一致。',ibRemarks:{},extra:QW.map(()=>''),
+    weeks:Array.from({length:N},(_,i)=>({date:i?add(s,(i-1)*7):add(s,-1),dose:'',event:''}))},weeks:Array.from({length:N},()=>({})),quick:QW.map(()=>({})),inbody:[{},{},{},{}]};
+}
+function clean(o){ // 匯入的內容只取認得的欄位
+  if(!o||o.app!=='metabolic16'||!o.plan||!Array.isArray(o.plan.weeks))throw Error('這不是本網頁的備份檔');
+  const b=blank(),str=(v,f='',n=5000)=>typeof v==='string'?v.slice(0,n):f;
+  for(const k of['title','principle','ibNote'])b.plan[k]=str(o.plan[k],b.plan[k]);
+  for(const r of IB){const t=str(o.plan.ibRemarks?.[r.k]);if(t)b.plan.ibRemarks[r.k]=t}
+  const okD=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(D(v)),rec=(w,t)=>{w=w||{};
+    for(const m of M)if(num(w[m.k]))t[m.k]=w[m.k];
+    for(const[k]of SYM)if(Number.isInteger(w[k])&&w[k]>=0&&w[k]<=5)t[k]=w[k];
+    if(APP.includes(w.app)&&w.app)t.app=w.app;if(STR.includes(w.str)&&w.str)t.str=w.str;if(BPS.includes(w.bps)&&w.bps)t.bps=w.bps;
+    if(w.done===true)t.done=true;if(str(w.note))t.note=str(w.note)};
+  for(let i=0;i<N;i++){
+    const p=o.plan.weeks[i]||{};if(okD(p.date))b.plan.weeks[i].date=iso(D(p.date));
+    b.plan.weeks[i].dose=str(p.dose);b.plan.weeks[i].event=str(p.event);rec(o.weeks?.[i],b.weeks[i]);
+  }
+  QW.forEach((_,j)=>{const v=o.plan.extra?.[j];if(okD(v))b.plan.extra[j]=iso(D(v));rec(o.quick?.[j],b.quick[j])});
+  for(let j=0;j<4;j++)for(const r of IB){const v=o.inbody?.[j]?.[r.k];if(num(v))b.inbody[j][r.k]=v}
+  return b;
+}
+const hasRec=s=>s.quick.some(w=>Object.keys(w).length)||s.weeks.some(w=>Object.keys(w).length)||s.inbody.some(w=>Object.keys(w).length);
+let S,real=null,cur=0,isNew=false;
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}}, put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
+function fail(t){$('errT').textContent=t;$('err').hidden=false}
+function load(){
+  const raw=get(KEY);isNew=!raw;
+  try{S=raw?clean(JSON.parse(raw)):blank()}catch(e){put(KEY+'-damaged',raw);S=blank();fail('先前的資料讀取失敗，原始內容已另外保留在瀏覽器裡。請用備份檔還原。')}
+}
+function save(){
+  if(real)return;
+  if(put(KEY,JSON.stringify(S))){isNew=false;put(BK+'-dirty','1');$('saved').textContent='已儲存';$('first').hidden=true}
+  else fail('瀏覽器拒絕儲存（可能是無痕模式或空間已滿）。離開前請先下載備份檔。');
+}
+const ex=i=>i%1?QW.indexOf(i-.5):-1, recOf=i=>i%1?S.quick[ex(i)]:S.weeks[i];
+const planOf=i=>i%1?{date:S.plan.extra[ex(i)]||add(S.plan.weeks[i-.5].date,3),dose:'',event:''}:S.plan.weeks[i];
+const nm=i=>i%1?'加測':'W'+i, has=o=>Object.keys(o).length>0;
+const val=(i,k)=>recOf(i)[k];
+const base=k=>val(1,k), latest=(k,from=0)=>{return ORD.findLast(i=>i>=from&&num(val(i,k)))??-1};
+const total=k=>{const i=latest(k,1.5);return i>0&&num(base(k))?val(i,k)-base(k):null};
+const homeFat=()=>num(base('weight'))&&num(base('fat'))?base('weight')*base('fat')/100:null;
+
+/* ===== 前兩週打卡 ===== */
+function qCells(){
+  const n=today(),a=[1,1.5,2,2.5,3].map(i=>({i,date:planOf(i).date,ok:has(recOf(i))}));let run=0;
+  for(const s of a){if(s.ok)run++;else if(s.date<n)run=0}
+  $('qs').textContent=`完成 ${a.filter(s=>s.ok).length}／${a.length}`+(run>1?`，連續 ${run} 次`:'');
+  $('qc').innerHTML=a.map(s=>{const st=s.ok?'✓ 完成':s.date<n?'未記錄':s.date===n?'今天':nm(s.i);
+    return`<button type="button" data-i="${s.i}" aria-pressed="${s.i===cur}" class="${s.ok?'ok':s.date<n?'miss':''}"><span>${sd(s.date)} <b>${wd(s.date)}</b></span><small>${st}</small></button>`}).join('');
+}
+$('qc').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,1)});
+
+/* ===== 每週表單 ===== */
+function chips(){
+  $('chips').innerHTML=ORD.map(i=>[planOf(i),i]).map(([p,i])=>`<button type="button" data-i="${i}" aria-pressed="${i===cur}" class="${num(val(i,'weight'))?'full':''}">${nm(i)}<small>${sd(p.date)}</small></button>`).join('');
+}
+function centre(){const c=$('chips'),b=c.children[ORD.indexOf(cur)];c.scrollLeft=b.offsetLeft-c.offsetLeft-c.clientWidth/2+b.clientWidth/2}
+const opt=(a,v)=>a.map(x=>`<option value="${esc(x)}"${x===(v||'')?' selected':''}>${esc(x)||'未填'}</option>`).join('');
+function form(){
+  const p=planOf(cur),w=recOf(cur),dis=real?' disabled':'';
+  $('fw').textContent=`${nm(cur)}　${p.date.replaceAll('-','/')}（${wd(p.date)}）`;$('fe').textContent=p.event;$('saved').textContent='';
+  const f=m=>{const pr=ORD.findLast(i=>i<cur&&num(val(i,m.k)));
+    const ph=m.k==='waist'&&cur&&cur%2!==1?'這次可不量':pr!==undefined?'上次 '+val(pr,m.k).toFixed(m.d):'';
+    return`<label>${m.n}${m.u?` (${m.u})`:''}<input id="f-${m.k}" data-n="${m.k}" type="number" step="any" min="0" inputmode="decimal" placeholder="${ph}" value="${w[m.k]??''}"${dis}></label>`};
+  $('fields').innerHTML=M.map(f).join('')+
+   `<label>血壓填的是<select data-s="bps"${dis}>${opt(BPS,w.bps)}</select></label>`+
+   SYM.map(([k,n])=>`<label>${n}（0 無–5 嚴重）<select data-y="${k}"${dis}><option value="">未填</option>${[0,1,2,3,4,5].map(x=>`<option${w[k]===x?' selected':''}>${x}</option>`).join('')}</select></label>`).join('')+
+   `<label>食慾變化<select data-s="app"${dis}>${opt(APP,w.app)}</select></label><label>肌力課體力<select data-s="str"${dis}>${opt(STR,w.str)}</select></label>`+(cur%1?'':`<label>施打劑量／筆支紀錄<input data-p="dose" value="${esc(p.dose)}"${dis}></label><label class="chk"><input type="checkbox" data-c="done"${w.done?' checked':''}${dis}>本週已施打</label>`)+`
+   <label class="wide">體感與備註<textarea data-s="note"${dis}>${esc(w.note)}</textarea></label>
+   <label>量測日期<input type="date" data-p="date" value="${p.date}"${dis}></label>`+(cur%1?'':`<label>回診／提醒事項<input data-p="event" value="${esc(p.event)}"${dis}></label>`);
+  warn();
+}
+function warn(){
+  const w=recOf(cur),o=M.filter(m=>num(w[m.k])&&(w[m.k]<m.lo||w[m.k]>m.hi)).map(m=>m.n+'的數字看起來不尋常，請確認是否打錯');
+  if(num(w.sys)&&num(w.dia)&&w.sys<=w.dia)o.push('收縮壓應高於舒張壓，請確認是否填反');
+  $('warn').textContent=o.join('；');
+}
+function edit(e){
+  const t=e.target,d=t.dataset,w=recOf(cur),p=planOf(cur);if(real)return;
+  if(d.n||d.y){const k=d.n||d.y;if(t.value===''){if(t.validity?.badInput)return;delete w[k]}else{const v=Number(t.value);if(!Number.isFinite(v))return;w[k]=v}}
+  else if(d.s){if(t.value)w[d.s]=t.value;else delete w[d.s]}
+  else if(d.c){if(t.checked)w[d.c]=true;else delete w[d.c]}
+  else if(d.p){if(d.p==='date'&&!t.value)return;p[d.p]=t.value;if(cur%1)S.plan.extra[ex(cur)]=t.value;if(d.p==='event')$('fe').textContent=p.event;
+    if(d.p==='date')$('fw').textContent=`${nm(cur)}　${p.date.replaceAll('-','/')}（${wd(p.date)}）`}
+  else return;
+  save();warn();refresh();
+}
+$('form').addEventListener('input',edit);$('form').addEventListener('submit',e=>e.preventDefault());
+function pick(i,sc){cur=i;chips();qCells();form();centre();if(sc)$('h1a').scrollIntoView()}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick(+b.dataset.i);$('chips').children[ORD.indexOf(cur)].focus({preventScroll:true})}});
+
+/* ===== 曲線圖 ===== */
+const pts=k=>ORD.flatMap(i=>num(val(i,k))?[{w:i,t:+D(planOf(i).date),v:val(i,k)}]:[]).sort((a,b)=>a.t-b.t);
+const ibp=k=>IBW.flatMap((w,j)=>num(S.inbody[j][k])?[{w,t:+D(S.plan.weeks[w].date),v:S.inbody[j][k]}]:[]);
+const CH=[{id:'fat',ib:'fat'},{id:'visc',ib:'visc'},{id:'muscle'},{id:'waist'},{id:'bmr',ib:'bmr'},{id:'bp',n:'血壓',u:'mmHg',ks:['sys','dia']},{id:'pulse'},{id:'sym',n:'噁心與脹氣',u:'0–5 分',ks:['nausea','bloat'],fix:[0,5]}];
+$('multi').innerHTML=CH.map(c=>{const m=mk[c.id]||c;return`<div><h3>${m.n}${m.u?` (${m.u})`:''}<span id="d-${c.id}"></span></h3><div class="ch" id="c-${c.id}" data-h="190"></div></div>`}).join('');
+function ticks(lo,hi,n){const r=(hi-lo)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(x=>x*p>=r)*p,o=[];for(let v=Math.ceil(lo/s-1e-9)*s;v<=hi+1e-9;v+=s)o.push(+v.toFixed(6));return{o,d:s<1?1:0}}
+function chart(el,{ser,refs=[],span=3,d=1,fix,events}){
+  const W=el.clientWidth,H=events&&innerWidth>860?600:+el.dataset.h;if(!W)return;
+  const all=ser.flatMap(s=>s.p),ts=S.plan.weeks.map(p=>+D(p.date)),x0=Math.min(...ts),x1=Math.max(...ts,x0+1);
+  if(!all.length){el.innerHTML=`<div style="height:${H}px;display:grid;place-items:center;text-align:center;background:var(--soft);border-radius:12px" class="mute">填入第一筆後，曲線會出現在這裡</div>`;return}
+  let lo,hi;if(fix)[lo,hi]=fix;else{const v=[...all.map(p=>p.v),...refs.map(r=>r.v)];lo=Math.min(...v);hi=Math.max(...v);const g=Math.max(span-(hi-lo),0)/2+Math.max(hi-lo,span)*.1;lo-=g;hi+=g}
+  const L=46,R=14,T=events?24:10,B=26,X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B),tk=[3,4,5,6,8].map(n=>ticks(lo,hi,events?n+2:n)).find(t=>t.o.length>=3)||ticks(lo,hi,8);
+  const col=s=>s.c?'var(--b)':'var(--a)';let g='';
+  for(const v of tk.o)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(tk.d)}</text>`;
+  for(const w of [1,4,8,12,16])g+=`<text x="${X(ts[w])}" y="${H-6}" text-anchor="${w===16?'end':'middle'}">W${w}</text>`;
+  if(events)IBW.forEach((w,j)=>{const x=X(ts[w]);g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${x}" y="14" text-anchor="${['start','middle','end'][j]}">InBody #${j+1}</text>`});
+  for(const r of refs)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="var(--ink)" stroke-dasharray="6 4"/><text x="${L+6}" y="${Y(r.v)-6}" style="fill:var(--ink)">${r.l}</text>`;
+  for(const s of ser){
+    if(!s.h)g+=`<polyline fill="none" stroke="${col(s)}" stroke-width="2.5" stroke-linejoin="round" points="${s.p.map(p=>X(p.t)+','+Y(p.v)).join(' ')}"/>`;
+    for(const p of s.p)g+=s.h?`<rect x="${X(p.t)-5}" y="${Y(p.v)-5}" width="10" height="10" transform="rotate(45 ${X(p.t)} ${Y(p.v)})" fill="var(--bg)" stroke="var(--b)" stroke-width="2"/>`:`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="4.5" fill="${col(s)}" stroke="var(--bg)" stroke-width="2"/>`;
+  }
+  const used=ser.filter(s=>s.p.length),tw=w=>all.find(p=>p.w===w).t;
+  el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${ser.map(s=>s.n).join('、')}曲線，左右鍵可逐筆查看，完整數值見 16 週總表">${g}<line class="cx" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/></svg>`+(used.length>1?`<div class="leg">${used.map(s=>`<span><i class="${s.h?'h':''}" style="${s.h?'':'background:'+col(s)}"></i>${s.n}</span>`).join('')}</div>`:'')+'<div class="tip" hidden></div>';
+  const svg=el.firstChild,cx=svg.querySelector('.cx'),tip=el.querySelector('.tip'),ws=[...new Set(all.map(p=>p.w))].sort((a,b)=>a-b);let at=-1;
+  const show=w=>{at=ws.indexOf(w);const x=X(tw(w));cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.setAttribute('visibility','visible');
+    tip.innerHTML=`${nm(w)}　${sd(planOf(w).date)}<br>`+ser.flatMap(s=>s.p.filter(p=>p.w===w).map(p=>`${s.n} <b>${p.v.toFixed(d)}</b>`)).join('<br>');tip.hidden=false;
+    tip.style.top=T+'px';tip.style.left=(x+12+tip.offsetWidth>W?Math.max(0,x-12-tip.offsetWidth):x+12)+'px'};
+  const hide=()=>{tip.hidden=true;cx.setAttribute('visibility','hidden')};
+  const mv=e=>{const x=e.clientX-svg.getBoundingClientRect().left;show(ws.reduce((a,b)=>Math.abs(X(tw(b))-x)<Math.abs(X(tw(a))-x)?b:a))};
+  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};svg.onblur=hide;
+  svg.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();show(ws[Math.max(0,Math.min(ws.length-1,at<0?ws.length-1:at+s))])}};
+}
+function charts(){
+  const b=base('weight'),refs=[];
+  if(num(b)){const mn=Math.min(...pts('weight').map(p=>p.v));refs.push({v:b*.95,l:`−5%　${(b*.95).toFixed(1)}`});if(mn<b*.965)refs.push({v:b*.9,l:`−10%　${(b*.9).toFixed(1)}`})}
+  chart($('c-weight'),{ser:[{n:'居家體重',p:pts('weight')},{n:'診所 InBody',p:ibp('weight'),h:1}],refs,events:1,span:4});
+  for(const c of CH){
+    const m=mk[c.id];
+    if(m){chart($('c-'+c.id),{ser:[{n:c.ib?'居家':m.n,p:pts(m.k)},...(c.ib?[{n:'診所 InBody',p:ibp(c.ib),h:1}]:[])],span:m.span,d:m.d});const l=latest(m.k);$('d-'+c.id).textContent=l<0?'':`最新 ${fx(val(l,m.k),m.d)}，差 ${sg(total(m.k),m.d)}`}
+    else{chart($('c-'+c.id),{ser:c.ks.map((k,j)=>({n:mk[k]?.n||SYM[j][1],p:pts(k),c:j})),span:30,d:0,fix:c.fix});
+      if(c.id==='bp'){const a=latest('sys'),z=latest('dia');$('d-bp').textContent=a<0&&z<0?'':`最新 ${a<0?'—':val(a,'sys')}/${z<0?'—':val(z,'dia')}，差 ${sg(total('sys'),0)}/${sg(total('dia'),0)}`}}
+  }
+}
+
+/* ===== InBody ===== */
+function ibBuild(){
+  const dd=IBW.map(w=>sd(S.plan.weeks[w].date)),dis=real?' disabled':'';
+  const hd=['檢測項目',`基準值 #1\n${dd[0]}`,`期中 #2\n${dd[1]}`,`收尾 #3\n${dd[2]}`,'變化\n#1→#2','變化\n#1→#3',`居家\n${dd[0]}`,'落差\nInBody−居家','觀察重點'];
+  $('ibh').innerHTML=hd.map(h=>`<th scope="col">${h}</th>`).join('');
+  const inp=(j,r)=>`<input type="number" step="any" min="0" inputmode="decimal" data-j="${j}" data-k="${r.k}" value="${S.inbody[j][r.k]??''}" aria-label="${r.n} ${j<3?'第'+(j+1)+'次':'居家'}"${dis}>`;
+  const L=i=>` data-l="${hd[i].replace('\n',' ')}"`;
+  $('ibb').innerHTML=IB.map(r=>`<tr><th scope="row">${r.n}</th>${[0,1,2].map(j=>`<td${L(j+1)}>${inp(j,r)}</td>`).join('')}<td class="n"${L(4)} id="e-${r.k}"></td><td class="n"${L(5)} id="t-${r.k}"></td><td class="n"${L(6)} id="g-${r.k}">${r.home==='input'?inp(3,r):''}</td><td class="n"${L(7)} id="h-${r.k}"></td><td>${esc(S.plan.ibRemarks[r.k]||r.note)}${r.k==='smm'?'。注意：居家機的「肌肉量」通常不只含骨骼肌，落差會偏大，只適合各自看趨勢。':''}</td></tr>`).join('');
+}
+const homeV=r=>r.home==='input'?S.inbody[3][r.k]:r.home==='calc'?homeFat():r.home?base(r.home):null;
+function ibCalc(){
+  const[a,b,c]=S.inbody,sub=(x,y)=>num(x)&&num(y)?x-y:null;
+  for(const r of IB){$('e-'+r.k).textContent=sg(sub(b[r.k],a[r.k]),r.d);$('t-'+r.k).textContent=sg(sub(c[r.k],a[r.k]),r.d);const h=homeV(r);if(r.home!=='input')$('g-'+r.k).textContent=fx(h,r.d);$('h-'+r.k).textContent=sg(sub(a[r.k],h),r.d)}
+  const o=[b,c].flatMap((z,i)=>{const w=sub(z.weight,a.weight),f=sub(z.fatkg,a.fatkg);return w===null||f===null?[]:[w<0?`#1→#${i+2}：體重 ${sg(w,1)} kg，其中體脂肪 ${sg(f,1)} kg，佔減重的 ${Math.round(f/w*100)}%`:`#1→#${i+2}：體重沒有下降，不計算體脂肪佔比`]});
+  $('share').textContent=(o.join('；')||'填入兩次體重與體脂肪重後，這裡會算出減掉的體重有多少來自體脂肪')+'。理想狀態為 75% 以上。';
+}
+$('ibb').addEventListener('input',e=>{const{j,k}=e.target.dataset;if(j===undefined||real)return;const t=e.target;if(t.value===''){if(t.validity.badInput)return;delete S.inbody[j][k]}else S.inbody[j][k]=Number(t.value);save();refresh()});
+
+/* ===== 總表 ===== */
+const memo=i=>{const w=recOf(i);return[planOf(i).event,...SYM.flatMap(([k,n])=>num(w[k])?[n+' '+w[k]+' 分']:[]),w.app&&'食慾'+w.app,w.str&&'肌力課：'+w.str,w.note].filter(Boolean).join('；')};
+const wchg=i=>i&&num(val(i,'weight'))&&num(base('weight'))?val(i,'weight')-base('weight'):null;
+function table(){
+  const pct=total('weight');
+  $('all').innerHTML='<thead><tr>'+['週次','日期','劑量',...M.flatMap(m=>m.k==='weight'?['體重 kg','累計 kg']:[m.n+(m.u?' '+m.u:'')]),'紀錄'].map(h=>`<th scope="col">${h}</th>`).join('')+'</tr></thead><tbody>'+
+  ORD.map(i=>[planOf(i),i]).map(([p,i])=>`<tr><td><button data-i="${i}">${nm(i)}</button></td><td>${p.date.replaceAll('-','/')}</td><td>${esc(p.dose)||'—'}${val(i,'done')?'（已施打）':''}</td>${M.map(m=>`<td>${fx(val(i,m.k),m.d)}</td>`+(m.k==='weight'?`<td>${sg(wchg(i),1)}</td>`:'')).join('')}<td>${esc(memo(i))}</td></tr>`).join('')+
+  `</tbody><tfoot><tr><td>總變化</td><td>W1→最新</td><td></td>${M.map(m=>`<td>${sg(total(m.k),m.d)}</td>`+(m.k==='weight'?`<td>${pct===null?'—':sg(pct/base('weight')*100,1)+'%'}</td>`:'')).join('')}<td></td></tr></tfoot>`;
+}
+$('all').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,1)});
+
+/* ===== 整頁更新 ===== */
+function refresh(){
+  $('title').textContent=S.plan.title;$('principle').textContent=S.plan.principle;$('ibNote').textContent=S.plan.ibNote;
+  const n=today(),i=ORD.find(k=>planOf(k).date>=n)??-1,say=k=>{const p=planOf(k),d=diff(p.date,n);return`${d?`${d} 天後`:'今天'}（${sd(p.date)} ${wd(p.date)}）是${k%1?"加測日":" "+nm(k)}`+(p.event?`：${p.event}`:'')};
+  const ev=S.plan.weeks.findIndex(p=>p.date>=n&&p.event);
+  $('next').textContent=i<0?'16 週紀錄期已結束':say(i)+(ev>i?`。接著 ${say(ev)}`:'');
+  chips();qCells();
+  const l=latest('weight'),t=total('weight');$('wNow').textContent=l<0?'—':fx(val(l,'weight'),1);
+  $('wChg').textContent=t!==null?`比 W1 ${sg(t,1)} kg（${sg(t/base('weight')*100,1)}%）`:'';
+  $('wNote').textContent=num(base('weight'))?'虛線是以 W1 體重計算的減重目標。':'填入 W1 體重後會開始計算累計變化，並標出 −5%、−10% 目標線。';
+  charts();ibCalc();table();bkInfo();
+  $('first').hidden=!isNew||!!real;$('demoBar').hidden=!real;$('demo2').hidden=!!real||hasRec(S);
+}
+function full(){form();ibBuild();refresh();centre()}
+
+/* ===== 範例 ===== */
+function demo(){
+  real=S;S=JSON.parse(JSON.stringify(real));const z=[0,.3,-.2,.1,-.3,.2,0,-.1,.3,-.2,.1,0,.2,-.1,-.2,.1,0];
+  S.weeks=S.weeks.map((_,i)=>{const p=Math.max(0,i-1),k=78-p*.46+z[i];return{weight:+k.toFixed(1),fat:+(36-p*.27+z[i]).toFixed(1),visc:+(11-Math.round(p*.36)/2).toFixed(1),muscle:+(47-p*.05+z[i]/3).toFixed(1),bmr:Math.round(1430-p*5+z[i]*20),...(i%2||!i?{waist:+(92-p*.5).toFixed(1)}:{}),sys:Math.round(128-p*.6+z[i]*12),dia:Math.round(83-p*.4+z[i]*8),pulse:Math.round(72+p*.2+z[i]*9),nausea:[0,1,2,2,1,1,0,0,2,2,1,1,0,1,0,0,0][i],bloat:[0,1,1,2,2,1,1,0,1,2,2,1,1,0,0,1,0][i]}});
+  S.quick=QW.map((w,j)=>({...S.weeks[w],weight:[77.9,77.1][j],fat:[35.9,35.6][j],nausea:[2,1][j],bloat:[1,2][j],waist:undefined})).map(o=>JSON.parse(JSON.stringify(o)));
+  S.inbody=[{weight:77.6,smm:26.8,fatkg:28.2,fat:36.3,visc:12,bmr:1435},{weight:74.4,smm:26.4,fatkg:25.6,fat:34.4,visc:11,bmr:1425},{weight:70.8,smm:26.1,fatkg:22.6,fat:31.9,visc:9,bmr:1415},{}];full();
+}
+$('demoOn').onclick=$('demo2').onclick=demo;$('demoOff').onclick=()=>{S=real;real=null;full()};
+
+/* ===== 備份、匯出、匯入 ===== */
+const say=t=>{$('msg').textContent=t};
+const mine=()=>real||S;
+function bkInfo(){
+  const t=get(BK),r=mine(),n=r.weeks.filter(w=>Object.keys(w).length).length,dirty=get(BK+'-dirty')==='1',ago=t?diff(today(),t):null;
+  $('bkInfo').textContent=`資料只存在這個瀏覽器，不會上傳。已有 ${n} 週紀錄${r.quick.some(has)?`、${r.quick.filter(has).length} 次加測`:''}；`+(t?`上次備份：${ago?ago+' 天前':'今天'}${dirty?'，之後有新的修改，建議再備份一次。':'，目前沒有未備份的修改。'}`:'還沒有備份過。每週填完後下載一次最保險。');
+}
+function mark(){put(BK,today());put(BK+'-dirty','0');bkInfo()}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const enc=t=>{let s='';for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)}, dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0)));
+$('dl').onclick=()=>{dl(`代謝追蹤備份_${today()}.json`,JSON.stringify(mine(),null,1),'application/json');mark();say('已送出備份檔下載。')};
+$('cp').onclick=async()=>{const c=enc(JSON.stringify(mine()));$('code').value=c;try{await navigator.clipboard.writeText(c);mark();say('備份碼已複製，請貼到安全的地方保存。')}catch{$('code').select();say('無法自動複製，備份碼已放在下方欄位，請手動複製。')}};
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=+@\t]/.test(v)&&isNaN(v))v="'"+v;return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
+const r1=(v,d)=>num(v)?+v.toFixed(d):'';
+function withMine(f){const k=S;S=mine();try{return f()}finally{S=k}}
+$('csv1').onclick=()=>withMine(()=>{
+  const rows=[['週次','日期','施打劑量/筆支紀錄','已施打',...M.flatMap(m=>[m.n+(m.u?`(${m.u})`:''),...(m.k==='weight'?['累計體重變化(kg)']:[])]),'血壓來源','噁心(0-5)','脹氣(0-5)','食慾變化','肌力課體力','回診/提醒','備註'],
+   ...ORD.map(i=>{const p=planOf(i),w=recOf(i);return[nm(i),p.date.replaceAll('-','/'),p.dose,w.done?'是':'',...M.flatMap(m=>[w[m.k],...(m.k==='weight'?[r1(wchg(i),2)]:[])]),w.bps,w.nausea,w.bloat,w.app,w.str,p.event,w.note]}),
+   ['總變化','W1→最新','','',...M.flatMap(m=>[r1(total(m.k),2),...(m.k==='weight'?[total('weight')===null?'':(total('weight')/base('weight')*100).toFixed(1)+'%']:[])])]];
+  dl(`每週紀錄_${today()}.csv`,csv(rows),'text/csv;charset=utf-8');say('已送出每週紀錄 CSV 下載，可用 Excel 開啟。CSV 不能用來還原，備份請用備份檔。')});
+$('csv2').onclick=()=>withMine(()=>{const s=(x,y)=>num(x)&&num(y)?r1(x-y,2):'';
+  dl(`InBody校準_${today()}.csv`,csv([['檢測項目',...IBW.map((w,j)=>`#${j+1} ${S.plan.weeks[w].date}`),'變化#1→#2','變化#1→#3','居家基準','落差(InBody-居家)','觀察重點'],...IB.map(r=>{const[a,b,c]=S.inbody.map(z=>z[r.k]),h=homeV(r);return[r.n,a,b,c,s(b,a),s(c,a),r1(h,2),s(a,h),S.plan.ibRemarks[r.k]||r.note]})]),'text/csv;charset=utf-8');say('已送出 InBody CSV 下載。')});
+let yes=null;
+function ask(t,ok,f){$('askT').textContent=t;$('askOk').textContent=ok;yes=f;$('ask').showModal()}
+$('askNo').onclick=()=>$('ask').close();$('askOk').onclick=()=>{$('ask').close();yes?.()};
+const start=()=>{const n=today();$('q').open=diff(n,S.plan.weeks[3].date)<7;cur=ORD.reduce((b,i)=>Math.abs(diff(planOf(i).date,n))<Math.abs(diff(planOf(b).date,n))?i:b,0)};
+function bring(text){
+  let o;try{text=text.trim();o=clean(JSON.parse(text[0]==='{'?text:dec(text.replace(/\s/g,''))))}catch(e){say('無法匯入：內容不完整，或不是這個網頁的備份。原有資料沒有變動。');$('msg').scrollIntoView({block:'center'});return}
+  if(real){S=real;real=null}
+  const only=!hasRec(o),go=()=>{put(PREV,JSON.stringify(S));if(only){S.plan=o.plan}else S=o;start();save();full();$('undo').hidden=false;say(only?'計畫已帶入，原有量測紀錄都保留。':'已還原備份。')};
+  if(!isNew&&(hasRec(S)||S.plan.weeks.some(p=>p.dose||p.event)))ask(only?'這個檔案只有計畫內容。\n要更新日期、劑量與提醒嗎？量測紀錄會保留。':'匯入會取代目前這個瀏覽器裡的全部紀錄。\n要繼續嗎？',only?'更新計畫':'取代並還原',go);else go();
+}
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)bring(await f.text());e.target.value=''};
+for(const l of document.querySelectorAll('.file'))l.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('codeIn').onclick=()=>{if($('code').value.trim())bring($('code').value);else say('請先貼上備份碼。')};
+$('undo').onclick=()=>{try{S=clean(JSON.parse(get(PREV)));real=null;save();start();full();$('undo').hidden=true;say('已復原到匯入或清除之前。')}catch{say('找不到可復原的資料。')}};
+$('wipe').onclick=()=>ask('要清除這個瀏覽器裡的計畫與全部紀錄嗎？\n清除後仍可按一次「復原」，但建議先下載備份檔。','清除全部',()=>{if(real){S=real;real=null}put(PREV,JSON.stringify(S));S=blank();try{localStorage.removeItem(KEY)}catch{}isNew=true;start();full();$('undo').hidden=false;say('已清除。')});
+$('goBackup').onclick=()=>$('backup').scrollIntoView();
+
+/* ===== 計畫設定 ===== */
+$('openSet').onclick=()=>{const p=mine().plan;$('s-title').value=p.title;$('s-start').value=p.weeks[1].date;$('s-principle').value=p.principle;$('s-ibNote').value=p.ibNote;$('set').showModal()};
+$('sNo').onclick=()=>$('set').close();
+$('sOk').onclick=()=>{if(real){S=real;real=null}const p=S.plan,s=$('s-start').value,was=p.weeks[1].date;p.title=$('s-title').value.trim()||p.title;p.principle=$('s-principle').value;p.ibNote=$('s-ibNote').value;if(s&&s!==p.weeks[1].date)for(let i=1;i<N;i++)p.weeks[i].date=add(s,(i-1)*7);if(s)p.extra=p.extra.map((v,j)=>s===was?v:'');save();$('set').close();full()};
+
+/* ===== 啟動 ===== */
+load();start();full();$('undo').hidden=!get(PREV);
+let lw=0;const ro=new ResizeObserver(()=>{const w=$('c-weight').clientWidth;if(w!==lw){lw=w;charts()}});ro.observe($('c-weight'));
+addEventListener('storage',e=>{if(e.key===KEY&&!real){load();full()}}); // 另一個分頁有修改時同步
+try{navigator.storage?.persist?.()}catch{}
+}
+</script>
+</body>
+</html>
